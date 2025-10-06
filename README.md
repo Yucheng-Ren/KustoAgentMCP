@@ -107,13 +107,3 @@ Logging defaults to `Information` level and can be overridden via the standard `
 ## Structured responses
 
 Clients can use the structured payload for programmatic flows while displaying the text snippets for humans.
-
-## Development & testing
-
-- `dotnet build` validates compilation.
-- Unit tests are not yet defined; consider adding integration tests that mock the Kusto REST endpoints for new contributions.
-- Keep authentication secrets outside of source control; prefer environment variables when debugging locally.
-
-## Migrating from the CLI version
-
-The previous `System.CommandLine` CLI has been replaced by an HTTP-based MCP server. Any scripts invoking commands such as `dotnet run -- query "..."` must be updated to issue JSON-RPC HTTP requests. The `Services` layer remains compatible, so higher-level orchestration code can reuse those types if you need to build alternative front-ends.
