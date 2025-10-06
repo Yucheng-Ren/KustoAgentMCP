@@ -1,0 +1,48 @@
+// Purchase Copilot Error Analysis
+// Analyzes errors from Purchase Copilot agents over the last 24 hours
+let startDate = ago(1d);
+let endDate = now();
+let tenants = macro-expand isfuzzy=true force_remote=true DB_EG_CDS_Prod_CRMAnalytics_All
+        as alldbs
+    (
+        alldbs.MBSBITenantsUsage
+        | summarize TenantName=max(tenantname) by TenantId
+    )
+    | summarize TenantName=max(TenantName) by TenantId;
+macro-expand DB_EG_Island_Prod_CAPAnalytics_All
+    as X
+(
+    X.TraceEvents
+    | where env_time >= startDate and env_time <= endDate
+    | where isnotempty(clientSessionId)
+    | where customDimensions has 'msdyn_PurchCopilotInboundEmailAgent'
+        or customDimensions has 'msdyn_PurchCopilotFollowupTaskAgent'
+    | extend dims=parse_json(customDimensions)
+    | extend bot=tostring(dims.BotSchemaName)
+    | extend AgentName = case(
+                         bot == 'msdyn_PurchCopilotInboundEmailAgent',
+                         'Inbound',
+                         bot == 'msdyn_PurchCopilotFollowupTaskAgent',
+                         'Outbound',
+                         'Unknown'
+                     )
+    | where traceLevel == "Error"
+    | where message !startswith "IDX40001"
+    | where message !startswith "Unable to filter inbound policies"
+    | where message !startswith "ExceptionMessage = The resource with identifier '/subscriptions/75866ce7-2047-4acf-9560-ab133a49db14/resourceGroups/'"
+    | where message !startswith "Microsoft.CCI.Common.Exceptions.InternalServerException: Error in calling dependency"
+    | summarize arg_min(env_time, *) by clientSessionId
+    | extend MCS_Error_SubString = substring(message, 0, 100)
+    | summarize MCS_Errors = count(), clientSessionId = arg_min(env_time, *)
+        by
+        env_cloud_location,
+        AgentName,
+        principalTenantId,
+        organizationId,
+        MCS_Error_SubString
+)
+| join kind=leftouter tenants on $left.principalTenantId == $right.TenantId
+| where MCS_Errors > 3
+| extend tenName = coalesce(TenantName, '_UNKNOWN_')
+| extend details = strcat('Error count:', MCS_Errors, ' org ID:', organizationId, ' tenant ID:', principalTenantId, ' tenant name:', tenName, ' client session Id:', clientSessionId)
+

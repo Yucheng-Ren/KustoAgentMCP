@@ -1,0 +1,51 @@
+// Workflow Action Error Analysis Template
+// NOTE: This template requires user input for _actionName and _environmentId
+// Replace the placeholders below with actual values before running
+
+let _endTime = now();
+let _startTime = ago(3d);
+let _actionName = "{ACTION_NAME}"; // USER INPUT REQUIRED - Replace with actual action name
+let _environmentId = "{ENVIRONMENT_ID}"; // USER INPUT REQUIRED - Replace with actual environment ID
+
+let _trackingId = toscalar(
+    cluster('https://processus.kusto.windows.net').database('process').WorkflowActionsAll()
+    | where TIMESTAMP between (_startTime .. _endTime)
+    | where TaskName == "WorkflowActionEnd"
+    | where properties has "acd7bb36-07a1-ef11-a72d-6045bd0390ae"
+        or properties has '1db577aa-83fe-ef11-bae1-000d3a34a571'
+        or properties has 'c1061034-ff20-f011-9989-002248095ade'// flow id
+    | extend EnvironmentName =  tostring(parse_json(properties).tags.environmentName)
+    | where EnvironmentName == _environmentId // environment ids
+    | where actionName == _actionName // action name
+    | where status == "Failed"
+    | distinct *
+    | order by TIMESTAMP desc
+    | project clientTrackingId
+    | take 1);
+
+let _activityId = toscalar (
+    cluster('https://processus.kusto.windows.net').database('process').WorkflowActionsAll()
+    | where TIMESTAMP between (_startTime .. _endTime)
+    | where TaskName == "WorkflowActionEnd"
+    | where properties has "acd7bb36-07a1-ef11-a72d-6045bd0390ae"
+        or properties has '1db577aa-83fe-ef11-bae1-000d3a34a571'
+        or properties has 'c1061034-ff20-f011-9989-002248095ade'// flow id
+    | extend EnvironmentName =  tostring(parse_json(properties).tags.environmentName)
+    | where clientTrackingId == _trackingId
+    | distinct *
+    | where actionName == _actionName
+    | where status == "Failed"
+    | project ActivityId
+    | take 1);
+
+macro-expand force_remote=true isfuzzy=true DB_EG_CDS_Prod_CRMAnalytics_All
+    as db
+(
+    db.TraceEvents
+    | where env_time between (_startTime .. _endTime)
+    | where correlationId == _activityId
+    | where traceLevel == "Error"
+)
+| distinct message
+| limit 100
+

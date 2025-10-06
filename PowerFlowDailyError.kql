@@ -1,0 +1,29 @@
+let tenantsCRM = macro-expand isfuzzy=true force_remote=true ['DB_EG_FnO-SharedServices_Prod_SharedServices_All'] as x(
+x.EnvironmentsSnapshot 
+| where State !in ("Deallocated", "InsufficientLicenses", "Deleting", "OutOfCompliance") // We do not expect these environments to be turned on again. 
+| where CDSOrganizationId != ""
+| distinct AADTenantId, TenantName, EnvironmentId, EnvironmentName, CDSOrganizationId, BAPEnvironmentName
+);
+let FlowErrors= (flowStaticId:string, teamName:string, flowName:string )
+{
+    let _endTime = now();
+    let _startTime = ago(1d);
+    cluster('https://processus.kusto.windows.net').database('process').WorkflowActionsAll()
+    | where TIMESTAMP between (_startTime .. _endTime)
+    | where TaskName == "WorkflowActionEnd"
+    | where properties has flowStaticId
+    | extend EnvironmentName =  tostring(parse_json(properties).tags.environmentName)
+    | where status == "Failed"
+    | where actionName !in ("Apply_to_each", "Condition")
+    | where statusCode != "ActionFailed"
+    | join kind=inner tenantsCRM on $left.EnvironmentName == $right.BAPEnvironmentName
+    | distinct *
+    | summarize Count = count(), EnvironmentCount = array_length(make_set(EnvironmentName)), Environments = make_set(EnvironmentName) by flowStaticId, status, actionName, statusCode, error
+    | where Count > 3
+    | project teamName, flowName, flowStaticId, status, error, actionName, Count, statusCode, EnvironmentCount, Environments
+};
+FlowErrors('1db577aa-83fe-ef11-bae1-000d3a34a571', 'SCM', 'Email Inbound')
+| union FlowErrors('c1061034-ff20-f011-9989-002248095ade', 'SCM', 'Email Inbound - Self healing')
+| union FlowErrors('acd7bb36-07a1-ef11-a72d-6045bd0390ae', 'SCM', 'Email Outbound')
+| order by teamName, flowName
+| project actionName, Environments;
