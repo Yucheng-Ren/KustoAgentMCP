@@ -5,7 +5,7 @@ A .NET 9 Model Context Protocol (MCP) server that exposes Azure Data Explorer (K
 ## Features
 
 - **HTTP transport** with JSON-RPC 2.0 request/response semantics, including initialize/ping/shutdown.
-- **Kusto-aware tooling** for queries, the workflow error template, and IcM web scraping.
+- **Kusto-aware tooling** for queries and workflow error analysis.
 - **Structured results** surfaced through the MCP `structuredContent` channel plus human-readable text summaries.
 - **Azure-ready authentication** via Managed Identity, Service Principal, Device Code, Interactive browser, or Azure CLI.
 - **Production hardening** inherited from the original agent: retry logic, logging, configurable timeouts, and health-check endpoint.
@@ -19,12 +19,8 @@ A .NET 9 Model Context Protocol (MCP) server that exposes Azure Data Explorer (K
 | `kusto_workflow_errors_template` | Runs the predefined workflow error analysis template. | `actionName`, `environmentId` |
 | `kusto_powerflow_daily_error` | Analyze Power Flow errors from the last 24 hours. | (none) |
 | `kusto_is_customization` | Check if an object is a customization. | `objectName` |
-| `icm_playwright_login` | Interactive login to IcM/internal sites (one-time setup). Opens browser for manual auth. | `loginUrl` |
-| `icm_playwright_fetch` | Fetch content from IcM/internal sites using saved auth. Runs headless with optional JS execution. | `url`, _optional:_ `waitForSelector`, `executeScript` |
 
 The JSON schemas for inputs/outputs are advertised through `tools/list` so MCP clients can render forms and validate payloads automatically.
-
-**Playwright Web Scraping** - The IcM tools use Playwright for browser automation to access pages without API endpoints. See [MCP_PLAYWRIGHT_TOOLS.md](MCP_PLAYWRIGHT_TOOLS.md) for detailed documentation.
 
 ## Supported prompts
 
@@ -105,46 +101,10 @@ Configuration is provided through `appsettings.json`, environment variables, or 
 - `McpServer.UrlPrefix` — HTTP listener prefix (must end with `/`), defaults to `http://127.0.0.1:8080/`.
 - `McpServer.EnableCors` / `AllowedOrigins` — enable and customise permissive CORS headers for browser-based clients.
 - `McpServer.HealthcheckPath` — path of the health probe (default `/healthz`).
-- `IcmPlaywrightSettings.AuthStatePath` — Path to saved browser authentication state (default: auth_state.json).
-- `IcmPlaywrightSettings.Headless` — Run browser in headless mode (default: true, set false for login).
-- `IcmPlaywrightSettings.NavigationTimeoutMs` — Maximum time to wait for page navigation (default: 60000).
-- `IcmPlaywrightSettings.WaitForSelectorTimeoutMs` — Maximum time to wait for page elements (default: 30000).
 
 Logging defaults to `Information` level and can be overridden via the standard `Logging:LogLevel:Default` configuration key.
 
-### Playwright Setup
-
-To use the Playwright web scraping tools (`icm_playwright_login` and `icm_playwright_fetch`):
-
-1. **Install Playwright browsers** (one-time):
-
-   ```bash
-   pwsh bin/Debug/net9.0/playwright.ps1 install chromium
-   ```
-
-2. **Perform interactive login** (one-time per auth session):
-   Call the `icm_playwright_login` tool with your target URL. A browser opens for manual login.
-
-3. **Use saved authentication**: Once `auth_state.json` exists, call `icm_playwright_fetch` to scrape pages automatically.
-
-See [MCP_PLAYWRIGHT_TOOLS.md](MCP_PLAYWRIGHT_TOOLS.md) for complete documentation.
-
 ## Structured responses
-
-Every tool returns a text summary plus a `structuredContent` payload shaped as:
-
-```json
-{
-  "success": true,
-  "rowCount": 42,
-  "executionTimeMs": 128.7,
-  "clientRequestId": "KustoAgent_...",
-  "errorMessage": null,
-  "data": [
-    { "ColumnA": "value", "ColumnB": 123 }
-  ]
-}
-```
 
 Clients can use the structured payload for programmatic flows while displaying the text snippets for humans.
 
