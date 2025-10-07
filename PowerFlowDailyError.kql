@@ -26,4 +26,4 @@ FlowErrors('1db577aa-83fe-ef11-bae1-000d3a34a571', 'SCM', 'Email Inbound')
 | union FlowErrors('c1061034-ff20-f011-9989-002248095ade', 'SCM', 'Email Inbound - Self healing')
 | union FlowErrors('acd7bb36-07a1-ef11-a72d-6045bd0390ae', 'SCM', 'Email Outbound')
 | order by teamName, flowName
-| project actionName, Environments;
+| project actionName, Environments, statusCode;
