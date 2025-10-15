@@ -65,6 +65,10 @@ internal static class PromptFactory
                Environments: {environmentIds}
                Root Cause: {rootCauseSummary}
                ```
+            4. Display the results into two parts by the root cause:
+
+                a. customer error root causes, for example, <license issue>, <privilege role missing>, <menu item inaccessable>, etc
+                b. Other root causes
 
             [Repeat for each unique failure]
             ```

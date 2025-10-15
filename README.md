@@ -28,8 +28,6 @@ The JSON schemas for inputs/outputs are advertised through `tools/list` so MCP c
 |-------------|-------------|
 | `powerflow_error_analysis` | Multi-step workflow to analyze Power Flow errors: runs daily error check, queries detailed errors for each failure, and identifies root causes. |
 
-See [PROMPT_USAGE.md](PROMPT_USAGE.md) for detailed instructions on using the Power Flow error analysis prompt.
-
 ## Quick start
 
 1. **Restore & build**
